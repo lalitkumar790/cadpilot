@@ -1,0 +1,17 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.lalitkumar790/cadpilot",
+  "description": "Headless FreeCAD MCP server for parametric 3D modeling, DFM printability checks, and STEP/STL/FCStd export.",
+  "version": "4.0.0",
+  "repository": {
+    "url": "https://github.com/lalitkumar790/cadpilot",
+    "source": "github"
+  },
+  "websiteUrl": "https://apify.com/sikarwar_lalit/cadpilot",
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://sikarwar-lalit--cadpilot.apify.actor/mcp"
+    }
+  ]
+}

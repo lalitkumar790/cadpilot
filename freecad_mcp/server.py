@@ -1,76 +1,33 @@
-"""
-Core MCP server instance for the FreeCAD bridge, built on the current
-official MCP Python SDK (``mcp.server.mcpserver.MCPServer`` — the
-successor to the earlier ``FastMCP`` class and the old low-level
-``Server`` + ``@server.list_tools()`` / ``@server.call_tool()`` API).
-
-Tool modules in ``freecad_mcp.tools`` import ``mcp_server`` from here and
-register their tools on it with ``@mcp_server.tool()``.
-"""
+"""Core MCP server instance for CADPilot Headless FreeCAD Cloud MCP Server."""
 from __future__ import annotations
 
-import json
 import logging
-from typing import Any
 
 from mcp.server.mcpserver import MCPServer
 
-from freecad_mcp.config import DEFAULT_CONFIG
-from freecad_mcp.transport.socket_client import FreeCADConnectionError, send_command
+from freecad_mcp import __version__
 
-logging.basicConfig(level=logging.INFO, stream=None)
+logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("freecad_mcp")
 
+SERVER_NAME = "cadpilot"
+SERVER_VERSION = __version__
+
 mcp_server = MCPServer(
-    name="freecad",
-    title="FreeCAD MCP Server",
-    version="3.1.0",
+    name=SERVER_NAME,
+    title="CADPilot Headless FreeCAD MCP Server",
+    description=(
+        "Stateless, multi-tenant headless FreeCAD MCP server for parametric 3D modeling, "
+        "boolean/feature operations, printability/DFM validation, and STEP/STL/FCStd export "
+        "via Apify Key-Value Store."
+    ),
+    version=SERVER_VERSION,
+    website_url="https://apify.com/sikarwar_lalit/cadpilot",
     instructions=(
-        "Tools for controlling FreeCAD via the AI Copilot workbench. "
-        "Most tools require FreeCAD to be running with that workbench "
-        "active. Use check_freecad_connection first if unsure."
+        "CADPilot runs headless FreeCAD in isolated per-request sandboxes. "
+        "Every geometry tool returns Apify Key-Value Store download URLs (.fcstd, .step, .stl) "
+        "along with bounding-box, volume, mass, and 3D-printability/DFM diagnostics. "
+        "Chain multi-step edits by passing the returned .fcstd download_url as source_fcstd_url "
+        "into follow-up calls, or build complete parts atomically with build_cad_model."
     ),
 )
-
-
-def dispatch(tool_name: str, **args: Any) -> str:
-    """Send a command to FreeCAD and return a JSON string result.
-
-    Centralizes error handling and the interactive-selection workflow so
-    individual tool functions in freecad_mcp.tools stay tiny.
-    """
-    try:
-        result = send_command(tool_name, args, config=DEFAULT_CONFIG)
-    except FreeCADConnectionError as exc:
-        return json.dumps({"error": str(exc)})
-
-    if isinstance(result, dict) and result.get("status") == "awaiting_selection":
-        return _format_selection_request(tool_name, args, result)
-
-    return json.dumps(result)
-
-
-def _format_selection_request(
-    tool_name: str, original_args: dict[str, Any], selection_request: dict[str, Any]
-) -> str:
-    """Mirror the original bridge's interactive-selection UX."""
-    message = selection_request.get("message", "Please make a selection in FreeCAD")
-    selection_type = selection_request.get("selection_type", "elements")
-    object_name = selection_request.get("object_name", "")
-    operation_id = selection_request.get("operation_id", "")
-
-    return json.dumps(
-        {
-            "interactive": True,
-            "message": f"Interactive Selection Required\n\n{message}",
-            "operation_id": operation_id,
-            "selection_type": selection_type,
-            "object_name": object_name,
-            "tool_name": tool_name,
-            "original_args": original_args,
-            "instructions": (
-                f"1. Go to FreeCAD and select {selection_type} on {object_name}\n"
-                "2. Call continue_selection with this operation_id"
-            ),
-        }
-    )

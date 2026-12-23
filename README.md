@@ -1,143 +1,119 @@
-# CADPilot — FreeCAD + Claude Desktop
+# CADPilot — Headless FreeCAD MCP Server (Cloud v1.0 / v4.0)
 
-CADPilot connects **Claude Desktop** to **FreeCAD** through a local MCP server. Ask Claude to create, inspect, and modify CAD models using natural language.
+A hosted, stateless, multi-tenant **Model Context Protocol (MCP)** server powered by **headless FreeCAD** (`freecad-python3` subprocess isolation), deployed on **Apify Standby Mode** with **Streamable HTTP** (`/mcp`), **Pay-Per-Event billing**, **Apify Key-Value Store** artifact delivery (`.FCStd`, `.STEP`, `.STL`), and built-in **3D-printability / DFM validation**.
 
-> **Target:** Windows 10/11. The maintainer has tested the integration on a Windows laptop. The included automated tests are smoke tests; every student's FreeCAD/Claude version combination may differ.
+No local FreeCAD installation or GUI required.
 
-## 1. Install these three things
+---
 
-1. **FreeCAD 1.0 or newer:** https://www.freecad.org/downloads.php
-2. **Python 3.11 or newer (64-bit):** https://www.python.org/downloads/windows/ — enable **Add Python to PATH** during setup.
-3. **Claude Desktop:** https://claude.com/download — install, sign in, then quit it before running the CADPilot installer.
+## Quick Connect (Copy-Paste MCP Client Config)
 
-Git is optional. Node.js, Docker, and a separate API key are not required for this local setup.
+Add to **Claude Desktop**, **Cursor**, **Windsurf**, or any Streamable HTTP MCP client:
 
-## 2. Download CADPilot
-
-1. Open this repository on GitHub and choose **Code → Download ZIP**.
-2. Extract it to a normal folder, for example `C:\Users\YOUR_NAME\Documents\cadpilot`.
-3. Open that folder. You should see `README.md`, `AICopilot`, `freecad_mcp`, and `scripts` directly inside it.
-
-Do not put the whole repository inside FreeCAD's `Mod` folder.
-
-## 3. Run the setup
-
-1. Close **FreeCAD** and **Claude Desktop**.
-2. Open the extracted `cadpilot` folder in File Explorer.
-3. Right-click an empty area and choose **Open in Terminal**.
-4. In PowerShell, run:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\setup_windows.ps1
+```json
+{
+  "mcpServers": {
+    "cadpilot": {
+      "url": "https://sikarwar-lalit--cadpilot.apify.actor/mcp",
+      "headers": {
+        "Authorization": "Bearer <YOUR_APIFY_TOKEN>"
+      }
+    }
+  }
+}
 ```
 
-The installer creates a Python environment in `.venv`, installs CADPilot's dependencies, copies only the `AICopilot` add-on into FreeCAD's user `Mod` folder, and adds the `freecad` MCP server to Claude Desktop's configuration. Existing Claude MCP entries are preserved, and the previous Claude config is backed up before it is changed.
+> Replace `<YOUR_APIFY_TOKEN>` with your Apify API token. For local development, run `python3 -m freecad_mcp.main` and point your client at `http://localhost:3000/mcp` (billing is skipped automatically outside Apify).
 
-### If the add-on installs to the wrong FreeCAD profile
+---
 
-Open FreeCAD → View → Panels → Python console and run:
+## Pricing (Apify Pay-Per-Event)
 
-```python
-App.getUserAppDataDir()
+| Event | Price (USD) | Triggered By |
+|---|---:|---|
+| `apify-actor-start` | `$0.00005` | Automatic on Standby Actor start |
+| `cad-query` | `$0.01` | `inspect_model`, `validate_printability` |
+| `cad-generate` | `$0.05` | `create_primitive`, `build_cad_model`, `boolean_operation`, `transform_object`, `apply_feature`, `export_model` |
+| *(free)* | `$0.00` | `check_engine_status` (and failed tool calls are never billed) |
+
+---
+
+## MCP Tools (9)
+
+Every geometry-producing tool runs inside an isolated `/tmp/cadpilot-<uuid>` subprocess with a hard timeout and `finally` cleanup, uploads requested `.FCStd`, `.STEP`, and `.STL` artifacts to the **Apify Key-Value Store**, and returns direct download URLs plus bounding box, volume, surface area, center of mass, estimated mass, mesh integrity, and DFM warnings.
+
+1. **`check_engine_status()`** — *(Free)* Reports headless FreeCAD version, module availability (`MeshPart`, `Sketcher`), and server readiness.
+2. **`create_primitive(shape, ...)`** — Creates a `box`, `cylinder`, `sphere`, `cone`, `torus`, or `wedge` (optionally positioned/rotated and chained onto `source_fcstd_url`). Returns KV Store URLs + geometry & DFM metrics.
+3. **`build_cad_model(operations[], ...)`** — Executes an ordered declarative CAD recipe atomically in one headless job (primitives, sketches, `pad`, `revolution`, `loft`, `sweep`, booleans, transforms, `fillet`, `chamfer`, `hole`, `shell`). Returns KV Store URLs + full validation report.
+4. **`boolean_operation(source_fcstd_url, operation, ...)`** — Runs `union`, `cut`, or `intersection` on objects inside an existing `.FCStd` artifact URL.
+5. **`transform_object(source_fcstd_url, action, object_name, ...)`** — Applies `move`, `rotate`, `copy`, `array`, `linear_pattern`, `polar_pattern`, `mirror`, or `delete` to an object in an existing `.FCStd` artifact URL.
+6. **`apply_feature(source_fcstd_url, feature, object_name, ...)`** — Adds `fillet`, `chamfer`, `hole` (`simple`, `counterbore`, `countersink`), or `shell` using explicit 1-based `edge_indices`/`face_indices` or geometric selectors (`all`, `top`, `bottom`, `vertical`, `horizontal`, `left`, `right`, `front`, `back`).
+7. **`export_model(source_fcstd_url, formats?, object_names?, ...)`** — Exports an existing `.FCStd` document to `.STEP`, `.STL`, and/or `.FCStd` with configurable `mesh_deflection`.
+8. **`inspect_model(source_fcstd_url, object_name?, compare_object?, material?)`** — Lists objects and reports bounding box, volume, surface area, center of mass, optional estimated mass, and center/minimum surface distance between two objects.
+9. **`validate_printability(source_fcstd_url, object_name?, build_volume_mm?, min_wall_mm?)`** — Checks B-Rep validity (`isValid()`), positive volume, mesh watertightness (`isSolid()`), manifold edges, self-intersections, build-plate fit, minimum wall heuristics, and aspect ratio warnings.
+
+> **Multi-step chaining:** Every modeling tool accepts an optional `source_fcstd_url` (HTTPS). Pass the `.fcstd` `download_url` returned by a previous call to iteratively inspect, modify, fillet, shell, or re-export with zero shared server state between tenants.
+
+---
+
+## MCP Resources (3) & Prompts (3)
+
+### Resources
+- `cadpilot://capabilities` — Supported primitives, booleans, transforms, features, export formats, selectors, and PPE pricing.
+- `cadpilot://materials` — Material densities (g/cm³), manufacturing processes, minimum wall thickness, and recommended clearances (`PLA`, `PETG`, `ABS`, `ASA`, `Nylon`, `TPU`, `Aluminum 6061`, `Stainless 304`, `Brass`).
+- `cadpilot://dfm-rules` — Default build volume, tolerances, wall heuristics, and mesh integrity checks.
+
+### Workflow Prompts
+- **`design-enclosure`** (`length_mm`, `width_mm`, `height_mm`, `wall_mm`, `material`) — Models a shelled electronics enclosure and validates printability.
+- **`design-bracket`** (`width_mm`, `base_length_mm`, `vertical_height_mm`, `thickness_mm`, `hole_diameter_mm`, `material`) — Builds a parametric L-bracket with mounting holes, fillets, and mass properties.
+- **`audit-for-3d-print`** (`source_fcstd_url`, `material`, `build_volume_mm`) — Runs `inspect_model` + `validate_printability` and reports actionable DFM fixes.
+
+---
+
+## Example Prompts
+
+- *"Check CADPilot engine status and list supported materials."*
+- *"Build a 60 × 40 × 10 mm PETG base plate with a centered 10 mm through-hole and 2 mm top fillet. Export STEP, STL, and FCStd."*
+- *"Design a 100 × 70 × 35 mm electronics enclosure with 2.5 mm walls and verify it is watertight and fits a 220 × 220 × 250 mm build plate."*
+- *"Using the FCStd URL from the last step, apply a 1.5 mm chamfer to the vertical edges and report the updated mass in Aluminum 6061."*
+- *"Validate this FCStd model for 3D printing and list any non-manifold or thin-wall warnings."*
+
+---
+
+## Architecture & Security
+
+- **Stateless & Multi-Tenant Safe:** Every tool call spawns an isolated headless FreeCAD worker subprocess (`freecad_mcp.engine.freecad_worker`) in `/tmp/cadpilot-<uuid>` with `QT_QPA_PLATFORM=offscreen`, hard per-job timeout (`CADPILOT_TIMEOUT_SECONDS`, default `30s`), concurrency limiting (`CADPILOT_MAX_WORKERS`, default `2`), and guaranteed `finally` directory cleanup.
+- **No Arbitrary Python Execution:** The legacy desktop `run_python` tool is completely excluded from the hosted cloud server.
+- **SSRF Protection:** `source_fcstd_url` enforces HTTPS and blocks private/loopback/link-local/reserved IPs with strict download size (`25 MB`) and timeout (`15s`) limits and redirects disabled.
+- **Multi-Tenant Billing:** Extracts `X-Actor-Request-ID` per HTTP request via `contextvars` and forwards `request_id` to `Actor.charge(event_name=..., count=1, request_id=...)` (omitting `request_id` only when unset locally).
+- **HTTP Endpoints:**
+  - `POST /mcp` — Stateless Streamable HTTP MCP endpoint
+  - `GET /` — Apify Standby readiness probe (`x-apify-container-server-readiness-probe`) & service metadata
+  - `GET /health` — JSON health check
+
+---
+
+## Local Development & Docker
+
+```bash
+# Install locally (requires FreeCAD Python bindings for live CAD execution)
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -e ".[dev]"
+
+# Run tests
+pytest tests/
+
+# Run local HTTP MCP server on http://localhost:3000/mcp
+python3 -m freecad_mcp.main
+
+# Build & run the headless FreeCAD Docker image
+docker build -t cadpilot-mcp .
+docker run --rm -p 3000:3000 cadpilot-mcp
 ```
 
-Use the returned directory plus `Mod` as the installer path:
+---
 
-```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\setup_windows.ps1 -FreeCADModDirectory "C:\PATH\TO\FreeCAD\Mod"
-```
+## Legacy Local Desktop Mode
 
-Replace the example path with the actual `Mod` folder.
-
-## 4. Start and connect
-
-1. Open FreeCAD. The CADPilot socket service starts when the add-on loads. If FreeCAD was open during installation, restart it.
-2. Completely quit Claude Desktop from its tray/menu, then reopen it.
-3. In Claude Desktop, open its developer/MCP tools view and check that the `freecad` server is running. Menu wording can vary by version.
-4. Ask Claude: **“Call `check_freecad_connection` and tell me whether FreeCAD is connected.”**
-5. When connected, try:
-
-   > Create a new box in FreeCAD with length 40 mm, width 30 mm, and height 20 mm. Name it StudentTestBox. Do not delete or overwrite existing objects.
-
-You should see the box in FreeCAD. Save your document manually.
-
-## 5. What gets installed where?
-
-| Component | Location |
-|---|---|
-| CADPilot project and MCP server | The folder where you extracted the repository |
-| Python environment | `cadpilot\.venv` |
-| FreeCAD add-on | FreeCAD user data folder → `Mod\AICopilot` |
-| Claude configuration | `%APPDATA%\Claude\claude_desktop_config.json` |
-
-Only `AICopilot` is copied into FreeCAD. The `freecad_mcp` package stays in the project folder and runs from `.venv`.
-
-## 6. Example prompts
-
-- “Create a 60 × 40 × 10 mm base plate and add a 10 mm hole through its centre.”
-- “Create a cylinder with radius 8 mm and height 50 mm. Place it at X = 30 mm.”
-- “List the objects in the document and report their bounding-box dimensions.”
-- “Create two boxes and perform a Boolean cut.”
-- “Set an isometric view and fit all objects.”
-- “Export the selected object as a STEP file.”
-
-More examples: [SAMPLE_PROMPTS.md](SAMPLE_PROMPTS.md).
-
-## Troubleshooting
-
-**Claude does not show the FreeCAD tools**
-- Fully quit and reopen Claude Desktop.
-- Check Claude Desktop's developer/MCP status and logs.
-- Confirm the `freecad` entry exists in `%APPDATA%\Claude\claude_desktop_config.json`.
-- Confirm its `command` points to this project's `.venv\Scripts\python.exe`.
-
-**Claude says FreeCAD is not connected**
-- Start or restart FreeCAD.
-- Confirm `AICopilot` is inside the active FreeCAD profile's `Mod` folder.
-- In PowerShell, run `Test-NetConnection 127.0.0.1 -Port 23456` while FreeCAD is open. `TcpTestSucceeded` should be `True`.
-
-**Python or package error**
-
-```powershell
-py -0p
-.\.venv\Scripts\python.exe -m pip install -e .
-.\.venv\Scripts\python.exe -c "import mcp; print('MCP SDK OK')"
-```
-
-If it still fails, report your Windows, FreeCAD, Python, and Claude Desktop versions with the error. Do not post private CAD files or personal data.
-
-## Safety
-
-- CADPilot is intended for one user's local computer. Do not expose its socket (`localhost:23456`) to the internet or campus network.
-- Save a copy of important CAD documents before experimenting. Some tools can modify or delete geometry.
-- Arbitrary Python execution is **disabled by default**. Do not enable it for normal coursework; it can execute code inside FreeCAD with your user permissions.
-- AI-generated geometry is not engineering certification. Check dimensions, constraints, clearances, tolerances, and manufacturability yourself.
-- Read [SECURITY.md](SECURITY.md) before use.
-
-## Uninstall
-
-Close FreeCAD and Claude Desktop, then run PowerShell from the project folder:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\uninstall_windows.ps1
-```
-
-This removes the CADPilot add-on and the `freecad` entry from Claude Desktop. It does not delete CAD documents, the project folder, or the Python environment.
-
-## Developer tests
-
-```powershell
-.\.venv\Scripts\python.exe -m pip install -e ".[dev]"
-.\.venv\Scripts\python.exe -m pytest
-```
-
-These are smoke tests, not a substitute for testing with a running FreeCAD GUI and Claude Desktop.
-
-## Project structure
-
-- `AICopilot/` — FreeCAD workbench and local socket service
-- `freecad_mcp/` — MCP server and CAD tools
-- `scripts/` — Windows setup, Claude configuration, and uninstall helpers
-- `tests/` — automated smoke tests
-- `SAMPLE_PROMPTS.md` — student prompt examples
-- `SECURITY.md` — security guidance
+The desktop FreeCAD add-on (`AICopilot/`) and Windows setup helpers (`scripts/`) remain intact in this repository for students who prefer connecting Claude Desktop directly to a local FreeCAD GUI instance. They are excluded from the cloud Docker image via `.dockerignore`. See [SAMPLE_PROMPTS.md](SAMPLE_PROMPTS.md) and [SECURITY.md](SECURITY.md) for local desktop notes.

@@ -1,0 +1,17 @@
+{
+  "apify-actor-start": {
+    "eventTitle": "Actor start",
+    "eventDescription": "Flat fee charged automatically when the Standby Actor starts.",
+    "eventPriceUsd": 0.00005
+  },
+  "cad-query": {
+    "eventTitle": "CAD Query & Validation",
+    "eventDescription": "Charged per read-only CAD inspection or 3D-printability/DFM validation tool call (inspect_model, validate_printability).",
+    "eventPriceUsd": 0.01
+  },
+  "cad-generate": {
+    "eventTitle": "CAD Generation & Export",
+    "eventDescription": "Charged per 3D solid modeling, boolean, transform, feature, or export tool call producing STEP/STL/FCStd artifacts on Apify Key-Value Store (create_primitive, build_cad_model, boolean_operation, transform_object, apply_feature, export_model).",
+    "eventPriceUsd": 0.05
+  }
+}

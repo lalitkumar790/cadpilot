@@ -1,0 +1,7 @@
+{
+  "actorOutputSchemaVersion": 1,
+  "title": "CADPilot Headless FreeCAD MCP Server Output",
+  "description": "This Actor runs as a persistent MCP Server in Standby / Server mode. Generated .FCStd, .STEP, and .STL artifacts are uploaded to the Apify Key-Value Store and returned as direct download URLs with geometry and DFM metadata in MCP tool responses.",
+  "type": "object",
+  "properties": {}
+}

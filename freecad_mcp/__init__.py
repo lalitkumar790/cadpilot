@@ -1,3 +1,3 @@
-"""freecad_mcp: MCP server bridging AI agents to FreeCAD via AI Copilot workbench."""
+"""freecad_mcp: Headless, stateless, multi-tenant FreeCAD MCP Server for Apify Standby."""
 
-__version__ = "3.0.0"
+__version__ = "4.0.0"

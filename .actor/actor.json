@@ -1,0 +1,21 @@
+{
+  "actorSpecification": 1,
+  "name": "cadpilot",
+  "title": "CADPilot Headless FreeCAD MCP Server",
+  "description": "Stateless, multi-tenant headless FreeCAD MCP server for parametric 3D modeling, booleans, features (fillet/chamfer/hole/shell), 3D-printability/DFM validation, and STEP/STL/FCStd export via Apify Key-Value Store.",
+  "version": "4.0",
+  "meta": {
+    "templateId": "python-empty"
+  },
+  "usesStandbyMode": true,
+  "webServerMcpPath": "/mcp",
+  "dockerfile": "../Dockerfile",
+  "readme": "../README.md",
+  "input": "./input_schema.json",
+  "output": "./output_schema.json",
+  "environmentVariables": {
+    "APIFY_PAY_PER_EVENT_ENABLED": "true"
+  },
+  "minMemoryMbytes": 1024,
+  "maxMemoryMbytes": 4096
+}
