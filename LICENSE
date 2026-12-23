@@ -1,0 +1,27 @@
+CADPilot Public Documentation & MCP Registry Metadata Notice
+Copyright (c) 2026 Lalit Kumar (lalitkumar790)
+
+1. Scope of This Repository
+This public repository contains only public documentation (README.md),
+Official MCP Registry metadata (server.json), and the GitHub OIDC registry
+publishing workflow (.github/workflows/publish-mcp-registry.yml) for the
+hosted CADPilot MCP server (`io.github.lalitkumar790/cadpilot`).
+
+2. Proprietary Hosted Service
+The CADPilot cloud service source code, Docker configuration, billing logic,
+and backend infrastructure hosted at https://apify.com/sikarwar_lalit/cadpilot
+are proprietary and All Rights Reserved. No license is granted to copy, modify,
+redistribute, or operate the hosted cloud service implementation.
+
+3. Documentation & Metadata
+You may view, copy, and share the configuration snippets and metadata in this
+repository solely to discover, evaluate, or connect MCP clients to CADPilot.
+
+4. Third-Party Components
+CADPilot's hosted backend executes upstream FreeCAD server-side. FreeCAD is
+an independent open-source project licensed separately under LGPL-2.1-or-later;
+no FreeCAD source code is distributed in this repository.
+
+5. Disclaimer
+THIS DOCUMENTATION AND THE HOSTED SERVICE ARE PROVIDED "AS IS", WITHOUT
+WARRANTY OF ANY KIND, EXPRESS OR IMPLIED.
